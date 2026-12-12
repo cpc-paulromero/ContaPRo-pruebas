@@ -2,7 +2,7 @@
    El navegador solo LEE y marca «leída» (único campo que la base le deja cambiar). No guarda ni pide claves SOL. */
 (function (root) {
   'use strict';
-  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', soloNo: true } };
+  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', band: '', soloNo: true } };
   const esc2 = (s) => (root.esc ? root.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const COL = { Alta: '#b91c1c', Media: '#b45309', Informativa: '#475569' };
   const nombreEmp = (id) => { const e = AL.emps.find((x) => x.id === id); return e ? e.razon_social + ' · RUC ' + e.ruc : 'Empresa'; };
@@ -41,7 +41,7 @@
 
   const ordUrg = { Alta: 0, Media: 1, Informativa: 2 };
   function filtradas() {
-    return AL.filas.filter((a) => (!AL.f.emp || a.empresa_id === AL.f.emp) && (!AL.f.urg || a.urgencia === AL.f.urg) && (!AL.f.soloNo || !a.leida))
+    return AL.filas.filter((a) => (!AL.f.emp || a.empresa_id === AL.f.emp) && (!AL.f.urg || a.urgencia === AL.f.urg) && (!AL.f.band || (a.bandeja || 'Notificaciones') === AL.f.band) && (!AL.f.soloNo || !a.leida))
       .sort((a, b) => (a.leida - b.leida) || (ordUrg[a.urgencia] - ordUrg[b.urgencia]) || String(b.creada_en).localeCompare(String(a.creada_en)));
   }
   const fmt = (s) => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
@@ -55,6 +55,7 @@
     let h = `<div class="card"><h2>Alertas del Buzón SOL <span class="muted small">· ${n} sin leer</span></h2>
       <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
         <select onchange="AlertasSunat.filtro('emp',this.value)"><option value="">Todas las empresas</option>${opE}</select>
+        <select onchange="AlertasSunat.filtro('band',this.value)"><option value="">Notificaciones y Mensajes</option>${['Notificaciones', 'Mensajes'].map((b) => `<option ${AL.f.band === b ? 'selected' : ''}>${b}</option>`).join('')}</select>
         <select onchange="AlertasSunat.filtro('urg',this.value)"><option value="">Toda urgencia</option>${['Alta', 'Media', 'Informativa'].map((u) => `<option ${AL.f.urg === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
         <label class="small"><input type="checkbox" ${AL.f.soloNo ? 'checked' : ''} onchange="AlertasSunat.filtro('soloNo',this.checked)"> solo sin leer</label>
         <button class="b" onclick="AlertasSunat.leerTodas()" ${fs.some((a) => !a.leida) ? '' : 'disabled'}>Marcar visibles como leídas</button>
@@ -63,7 +64,7 @@
     if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
       <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">
-        <div style="min-width:0"><b style="color:${COL[a.urgencia]}">${esc2(a.urgencia)}</b> · ${esc2(nombreEmp(a.empresa_id))}${a.tipo_documento ? ' · ' + esc2(a.tipo_documento) : ''}
+        <div style="min-width:0"><b style="color:${COL[a.urgencia]}">${esc2(a.urgencia)}</b> · <span class="muted small" style="border:1px solid #cbd5e1;border-radius:6px;padding:0 5px">${a.bandeja === 'Mensajes' ? '✉️ Mensaje' : '📥 Notificación'}</span> ${esc2(nombreEmp(a.empresa_id))}${a.tipo_documento ? ' · ' + esc2(a.tipo_documento) : ''}
           <div class="muted small">${a.fecha_notificacion ? 'Notificada ' + fmt(a.fecha_notificacion) + ' · ' : ''}${a.plazo ? '<b>Plazo ' + fmt(a.plazo) + '</b> · ' : ''}${a.telegram_enviado ? 'Telegram ✔' : 'Telegram pendiente'}</div></div>
         ${a.leida ? '<span class="muted small">leída</span>' : `<button class="b" onclick="AlertasSunat.leer('${a.id}')">Marcar leída</button>`}</div>
       <div style="white-space:pre-wrap;margin-top:6px">${esc2(a.resumen)}</div></div>`).join('');
