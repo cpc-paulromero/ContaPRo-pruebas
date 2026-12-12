@@ -4,7 +4,7 @@
    · Escribe únicamente en el proyecto de pruebas (el que usa Cloud). Antes de copiar, reemplaza los datos de pruebas.
    · NO copia credenciales SUNAT, tickets del SIRE ni archivos de Storage (lmi_credenciales, lmi_tickets, bucket sire-archivos).
    · La clave y el correo de producción solo viven en memoria durante la operación; no se guardan.
-   Copia: lmi_empresas, lmi_datos, lmi_maestros, pl_empresa_cfg, pl_trabajadores, pl_periodos, pl_prestadores4ta, pl_ajustes.
+   Copia: lmi_empresas, lmi_datos, lmi_maestros, pl_empresa_cfg, pl_trabajadores, pl_periodos, pl_prestadores4ta, pl_ajustes, lmi_alertas_sunat.
    El usuario de pruebas queda como administrador de todas las empresas clonadas (el trigger de alta lo agrega). */
 (function () {
   'use strict';
@@ -44,16 +44,16 @@
   var TABLAS = [   // [tabla, orden de lectura, tamaño de página]
     ['lmi_empresas', 'id', 500], ['lmi_datos', 'empresa_id,clave', 20], ['lmi_maestros', 'clave', 500],
     ['pl_empresa_cfg', 'empresa_id', 500], ['pl_trabajadores', 'id', 200], ['pl_periodos', 'empresa_id,periodo', 100],
-    ['pl_prestadores4ta', 'id', 500], ['pl_ajustes', 'clave', 500]
+    ['pl_prestadores4ta', 'id', 500], ['pl_ajustes', 'clave', 500], ['lmi_alertas_sunat', 'empresa_id,identificador', 200]
   ];
   var QUITAR = { lmi_empresas: ['created_by'], lmi_datos: ['updated_by'], lmi_maestros: ['updated_by'] };   // dueños de producción: no existen en pruebas
-  var CONFLICTO = { lmi_empresas: 'id', lmi_datos: 'empresa_id,clave', lmi_maestros: 'clave', pl_empresa_cfg: 'empresa_id', pl_trabajadores: 'id', pl_periodos: 'empresa_id,periodo', pl_prestadores4ta: 'id', pl_ajustes: 'clave' };
+  var CONFLICTO = { lmi_empresas: 'id', lmi_datos: 'empresa_id,clave', lmi_maestros: 'clave', pl_empresa_cfg: 'empresa_id', pl_trabajadores: 'id', pl_periodos: 'empresa_id,periodo', pl_prestadores4ta: 'id', pl_ajustes: 'clave', lmi_alertas_sunat: null };   // alertas: INSERT simple (el navegador no puede hacer upsert; tras vaciar no hay conflictos)
 
   /* ---- escritura en pruebas ---- */
   async function subir(tabla, filas, log) {
     var q = QUITAR[tabla] || [];
     var lote = [], peso = 0, total = 0;
-    async function vaciar() { if (!lote.length) return; await Cloud.insert(tabla, lote, { upsert: true, onConflict: CONFLICTO[tabla] }); total += lote.length; lote = []; peso = 0; log(tabla + ': ' + total + '/' + filas.length); }
+    async function vaciar() { if (!lote.length) return; await Cloud.insert(tabla, lote, CONFLICTO[tabla] ? { upsert: true, onConflict: CONFLICTO[tabla] } : {}); total += lote.length; lote = []; peso = 0; log(tabla + ': ' + total + '/' + filas.length); }
     for (var i = 0; i < filas.length; i++) {
       var f = Object.assign({}, filas[i]); q.forEach(function (c) { delete f[c]; });
       var w = JSON.stringify(f).length; if (peso + w > 1.2e6) await vaciar();

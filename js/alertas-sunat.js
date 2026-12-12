@@ -1,0 +1,84 @@
+/* Pestaña «Alertas SUNAT»: muestra las notificaciones del Buzón Electrónico SOL que inserta el agente externo en lmi_alertas_sunat.
+   El navegador solo LEE y marca «leída» (único campo que la base le deja cambiar). No guarda ni pide claves SOL. */
+(function (root) {
+  'use strict';
+  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', soloNo: true } };
+  const esc2 = (s) => (root.esc ? root.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const COL = { Alta: '#b91c1c', Media: '#b45309', Informativa: '#475569' };
+  const nombreEmp = (id) => { const e = AL.emps.find((x) => x.id === id); return e ? e.razon_social + ' · RUC ' + e.ruc : 'Empresa'; };
+  const rucDe = (id) => { const e = AL.emps.find((x) => x.id === id); return e ? e.ruc : ''; };
+
+  AL.noLeidas = () => AL.filas.filter((a) => !a.leida);
+  AL.badge = () => {
+    const n = AL.noLeidas(), alta = n.some((a) => a.urgencia === 'Alta');
+    return n.length ? ` <span id="alBadge" style="background:${alta ? '#b91c1c' : '#b45309'};color:#fff;border-radius:10px;padding:0 6px;font-size:11px">${n.length}</span>` : '<span id="alBadge"></span>';
+  };
+  function pintarBadge() { const b = document.getElementById('alBadge'); if (b) b.outerHTML = AL.badge(); }
+
+  AL.cargar = async function (silencioso) {
+    if (!root.Cloud || !Cloud.enabled || !Cloud.logged || AL.cargando) return;
+    AL.cargando = true; AL.error = '';
+    try {
+      const [fs, es] = await Promise.all([
+        Cloud.select('lmi_alertas_sunat', 'select=*&order=creada_en.desc&limit=500'),
+        Cloud.select('lmi_empresas', 'select=id,ruc,razon_social')]);
+      AL.filas = fs || []; AL.emps = es || []; AL.cargado = true;
+    } catch (e) { AL.error = e.message; }
+    AL.cargando = false; pintarBadge();
+    if (!silencioso && (typeof TAB !== 'undefined' && TAB === 'alertas') && typeof render === 'function') render();
+  };
+
+  async function marcar(q, n) {
+    try { await Cloud.actualizar('lmi_alertas_sunat', q, { leida: true }); await AL.cargar(true); if (typeof render === 'function') render(); }
+    catch (e) { if (typeof toast === 'function') toast('No se pudo marcar: ' + e.message, 'err'); }
+  }
+  AL.leer = (id) => marcar('id=eq.' + encodeURIComponent(id));
+  AL.leerTodas = () => {
+    const ids = filtradas().filter((a) => !a.leida).map((a) => a.id); if (!ids.length) return;
+    marcar('id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
+  };
+  AL.filtro = (k, v) => { AL.f[k] = k === 'soloNo' ? !!v : v; if (typeof render === 'function') render(); };
+
+  const ordUrg = { Alta: 0, Media: 1, Informativa: 2 };
+  function filtradas() {
+    return AL.filas.filter((a) => (!AL.f.emp || a.empresa_id === AL.f.emp) && (!AL.f.urg || a.urgencia === AL.f.urg) && (!AL.f.soloNo || !a.leida))
+      .sort((a, b) => (a.leida - b.leida) || (ordUrg[a.urgencia] - ordUrg[b.urgencia]) || String(b.creada_en).localeCompare(String(a.creada_en)));
+  }
+  const fmt = (s) => { if (!s) return ''; const d = new Date(s); return isNaN(d) ? String(s) : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+
+  AL.view = function () {
+    if (!root.Cloud || !Cloud.logged) return '<div class="card"><div class="msg m-warn">Inicia sesión en la nube para ver las alertas.</div></div>';
+    if (!AL.cargado && !AL.cargando) AL.cargar(false);
+    if (!AL.cargado) return '<div class="card">' + (AL.error ? '<div class="msg m-err">' + esc2(AL.error) + '</div>' : 'Cargando alertas…') + '</div>';
+    const fs = filtradas(), n = AL.noLeidas().length;
+    const opE = AL.emps.filter((e) => AL.filas.some((a) => a.empresa_id === e.id)).map((e) => `<option value="${e.id}" ${AL.f.emp === e.id ? 'selected' : ''}>${esc2(e.razon_social)}</option>`).join('');
+    let h = `<div class="card"><h2>Alertas del Buzón SOL <span class="muted small">· ${n} sin leer</span></h2>
+      <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+        <select onchange="AlertasSunat.filtro('emp',this.value)"><option value="">Todas las empresas</option>${opE}</select>
+        <select onchange="AlertasSunat.filtro('urg',this.value)"><option value="">Toda urgencia</option>${['Alta', 'Media', 'Informativa'].map((u) => `<option ${AL.f.urg === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
+        <label class="small"><input type="checkbox" ${AL.f.soloNo ? 'checked' : ''} onchange="AlertasSunat.filtro('soloNo',this.checked)"> solo sin leer</label>
+        <button class="b" onclick="AlertasSunat.leerTodas()" ${fs.some((a) => !a.leida) ? '' : 'disabled'}>Marcar visibles como leídas</button>
+        <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button></div>
+      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app.</p></div>`;
+    if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
+    h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
+      <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">
+        <div style="min-width:0"><b style="color:${COL[a.urgencia]}">${esc2(a.urgencia)}</b> · ${esc2(nombreEmp(a.empresa_id))}${a.tipo_documento ? ' · ' + esc2(a.tipo_documento) : ''}
+          <div class="muted small">${a.fecha_notificacion ? 'Notificada ' + fmt(a.fecha_notificacion) + ' · ' : ''}${a.plazo ? '<b>Plazo ' + fmt(a.plazo) + '</b> · ' : ''}${a.telegram_enviado ? 'Telegram ✔' : 'Telegram pendiente'}</div></div>
+        ${a.leida ? '<span class="muted small">leída</span>' : `<button class="b" onclick="AlertasSunat.leer('${a.id}')">Marcar leída</button>`}</div>
+      <div style="white-space:pre-wrap;margin-top:6px">${esc2(a.resumen)}</div></div>`).join('');
+    return h;
+  };
+
+  /* aviso en «Inicio» de la empresa activa: alertas de urgencia Alta sin leer */
+  AL.avisoEmpresa = function (ruc) {
+    if (!AL.cargado || !ruc) return '';
+    const n = AL.filas.filter((a) => !a.leida && a.urgencia === 'Alta' && rucDe(a.empresa_id) === ruc).length;
+    return n ? `<div class="card"><div class="msg m-err">🔔 ${n} alerta${n > 1 ? 's' : ''} de urgencia <b>Alta</b> sin leer del Buzón SOL para esta empresa. <button class="b" onclick="A.tab('alertas')">Ver alertas</button></div></div>` : '';
+  };
+
+  root.AlertasSunat = AL;
+  if (root.Cloud) Cloud.on(() => { if (Cloud.logged) AL.cargar(true).then(() => { if ((typeof TAB !== 'undefined' && TAB === 'inicio') && typeof render === 'function') render(); }); else { AL.filas = []; AL.cargado = false; pintarBadge(); } });
+  setInterval(() => { if (!document.hidden) AL.cargar(true); }, 90000);
+  setTimeout(() => { if (root.Cloud && Cloud.logged) AL.cargar(true).then(() => { if ((typeof TAB !== 'undefined' && TAB === 'inicio') && typeof render === 'function') render(); }); }, 1500);
+})(typeof window !== 'undefined' ? window : globalThis);
