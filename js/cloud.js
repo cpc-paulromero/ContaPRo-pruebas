@@ -6,7 +6,7 @@
   const CFG = window.SIRE_CONFIG || {};
   const BASE = String(CFG.SUPABASE_URL || '').replace(/\/+$/, '');
   const KEY = String(CFG.SUPABASE_ANON_KEY || '');
-  const LS = 'sire_contasis_session';
+  const LS = 'sire_contasis_session' + ((CFG && CFG.SUFIJO) || '');
   const enabled = !!(BASE && KEY);
   const listeners = [];
   let S = null;

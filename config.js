@@ -3,11 +3,13 @@
 // El mismo código sirve en dos entornos y elige la base según la dirección del sitio:
 //   · .../ContaPRo/            → PRODUCCIÓN  (proyecto «Suite Contable PRo»)
 //   · .../ContaPRo-pruebas/    → PRUEBAS     (proyecto «Suite Contable PRo - Pruebas», datos separados)
+// SUFIJO se agrega a TODOS los nombres de almacenamiento del navegador (IndexedDB y localStorage), porque ambos sitios
+// comparten el dominio cpc-paulromero.github.io y el navegador separa el almacenamiento por dominio, no por carpeta.
 (function () {
   var PRUEBAS = /\/contapro-pruebas(\/|$)/i.test(location.pathname);
   window.SIRE_CONFIG = PRUEBAS
-    ? { SUPABASE_URL: "https://ycmvobhbnfrzofezteha.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_B0buA6f8B3wvyHpYHYv-mw_aeXYHQJH", ENTORNO: "pruebas" }
-    : { SUPABASE_URL: "https://bninshfcenjsiuyhzyja.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_GhI1PUHKWRcfD709OQUBJw_z9txF9Lc", ENTORNO: "produccion" };
+    ? { SUPABASE_URL: "https://ycmvobhbnfrzofezteha.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_B0buA6f8B3wvyHpYHYv-mw_aeXYHQJH", ENTORNO: "pruebas", SUFIJO: "_pruebas" }
+    : { SUPABASE_URL: "https://bninshfcenjsiuyhzyja.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_GhI1PUHKWRcfD709OQUBJw_z9txF9Lc", ENTORNO: "produccion", SUFIJO: "" };
   if (PRUEBAS) {   /* cinta visible para no confundir los entornos */
     document.addEventListener('DOMContentLoaded', function () {
       var c = document.createElement('div');

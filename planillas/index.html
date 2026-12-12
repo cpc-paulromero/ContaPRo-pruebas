@@ -317,7 +317,7 @@ const apMat=w=>w.apellidoMaterno!==undefined?w.apellidoMaterno:splitApellidos(w.
 const KEYS=["config","afps","conceptos","empresas","trabajadores","periodos"];
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=clone(DEF);
-const LS="planillas-pe-v1";
+const LS="planillas-pe-v1"+(()=>{try{return (window.parent.SIRE_CONFIG&&window.parent.SIRE_CONFIG.SUFIJO)||""}catch(e){return ""}})();
 /* ---------- Conexión con Supabase ---------- */
 const REP_DOMAIN="empresa.planillas.pe";           // debe coincidir con public.rep_email() en supabase.sql
 const CFG=window.PLANILLAS_CONFIG||{};

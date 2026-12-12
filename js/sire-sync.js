@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const SY = window.SireSync = {};
-  const LS_AUTO = 'sire_contasis_auto';
+  const LS_AUTO = 'sire_contasis_auto' + ((window.SIRE_CONFIG && window.SIRE_CONFIG.SUFIJO) || '');
   const st = {
     empresas: [], roles: {}, cargado: false, cargando: false, err: '',
     cred: null, tickets: [],
@@ -478,7 +478,7 @@ try { st.auto = localStorage.getItem(LS_AUTO) !== '0'; } catch (e) { /* sin alma
        · empresas de la nube que no están aquí → se traen;  · empresas de aquí que no están en la nube → se registran y suben;
        · mismo dato en ambos lados → gana el más reciente según la última sincronización de ESTE navegador; si este navegador
          nunca sincronizó esa empresa, gana lo local (se sube) y solo se traen los datos que aquí no existen. */
-  const LS_SYNC = 'lmi_sync_';
+  const LS_SYNC = 'lmi_sync' + ((window.SIRE_CONFIG && window.SIRE_CONFIG.SUFIJO) || '') + '_';
   const ultima = (ruc) => { try { return localStorage.getItem(LS_SYNC + ruc) || ''; } catch (e) { return ''; } };
   const fijarUltima = (ruc, v) => { try { localStorage.setItem(LS_SYNC + ruc, v); } catch (e) { /* ok */ } };
   const KEY_DB = /^(cfg|[pb]\|\d{4}\|\d{1,2})$/;

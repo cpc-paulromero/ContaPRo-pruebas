@@ -19,7 +19,7 @@
     return new Promise((res, rej) => {
       if (idb) return res(idb);
       if (!window.indexedDB) return rej(new Error('IndexedDB no disponible'));
-      const r = indexedDB.open('lmi_cruce', 1);
+      const r = indexedDB.open('lmi_cruce' + ((window.SIRE_CONFIG && window.SIRE_CONFIG.SUFIJO) || ''), 1);
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
       r.onsuccess = () => { idb = r.result; res(idb); };
       r.onerror = () => rej(r.error);
