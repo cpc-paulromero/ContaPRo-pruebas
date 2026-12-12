@@ -8,8 +8,19 @@
 (function () {
   var PRUEBAS = /\/contapro-pruebas(\/|$)/i.test(location.pathname);
   window.SIRE_CONFIG = PRUEBAS
-    ? { SUPABASE_URL: "https://ycmvobhbnfrzofezteha.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_B0buA6f8B3wvyHpYHYv-mw_aeXYHQJH", ENTORNO: "pruebas", SUFIJO: "_pruebas" }
+    ? { SUPABASE_URL: "https://ycmvobhbnfrzofezteha.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_B0buA6f8B3wvyHpYHYv-mw_aeXYHQJH", ENTORNO: "pruebas", SUFIJO: "_pruebas",
+        // ORIGEN = producción, SOLO LECTURA: lo usa únicamente js/clonar-prod.js (botón «Clonar datos de producción»). Nada más lo lee.
+        ORIGEN: { SUPABASE_URL: "https://bninshfcenjsiuyhzyja.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_GhI1PUHKWRcfD709OQUBJw_z9txF9Lc" } }
     : { SUPABASE_URL: "https://bninshfcenjsiuyhzyja.supabase.co", SUPABASE_ANON_KEY: "sb_publishable_GhI1PUHKWRcfD709OQUBJw_z9txF9Lc", ENTORNO: "produccion", SUFIJO: "" };
+  if (PRUEBAS) {   /* tras clonar de producción: vaciar lo local de pruebas ANTES de que la app abra su base */
+    try {
+      if (localStorage.getItem('lmi_limpiar_local_pruebas') === '1') {
+        ['rcc_contasis_pruebas', 'lmi_cruce_pruebas'].forEach(function (n) { try { indexedDB.deleteDatabase(n); } catch (e) { /* ok */ } });
+        Object.keys(localStorage).forEach(function (k) { if (k.indexOf('lmi_sync_pruebas_') === 0 || k === 'rcc_contasis_v1_pruebas') localStorage.removeItem(k); });
+        localStorage.removeItem('lmi_limpiar_local_pruebas');
+      }
+    } catch (e) { /* sin almacenamiento */ }
+  }
   if (PRUEBAS) {   /* cinta visible para no confundir los entornos */
     document.addEventListener('DOMContentLoaded', function () {
       var c = document.createElement('div');
