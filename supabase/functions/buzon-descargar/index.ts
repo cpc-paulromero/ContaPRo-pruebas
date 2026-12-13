@@ -61,12 +61,12 @@ Deno.serve(async (req) => {
 
     if (accion === 'estado') {
       if (!fila) return json({ ok: true, estado: 'ninguna' });
-      return json({ ok: true, estado: vigente(fila) || fila.estado !== 'listo' ? fila.estado : 'expirado', detalle: fila.detalle ?? null, expira_en: fila.expira_en ?? null });
+      return json({ ok: true, estado: vigente(fila) || fila.estado !== 'listo' ? fila.estado : 'expirado', detalle: fila.detalle ?? null, expira_en: fila.expira_en ?? null, nombre_original: fila.nombre_original ?? null });
     }
 
     if (accion === 'url') {
       if (!vigente(fila)) return json({ ok: false, codigo: 'no_disponible', error: 'El archivo ya no está disponible (se borra a las 24 h). Vuelve a pedirlo.' }, 404);
-      const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(fila.ruta, URL_VIGENCIA_S, { download: nombre });
+      const { data, error } = await admin.storage.from(BUCKET).createSignedUrl(fila.ruta, URL_VIGENCIA_S, { download: fila.nombre_original || nombre });
       if (error || !data) return json({ ok: false, error: 'No se pudo firmar la descarga.' }, 500);
       return json({ ok: true, url: data.signedUrl, vigencia_s: URL_VIGENCIA_S });
     }
@@ -88,7 +88,7 @@ Deno.serve(async (req) => {
 
     const ahora = new Date().toISOString();
     const { error: ei } = await admin.from('lmi_descargas').upsert(
-      { alerta_id: alertaId, empresa_id: al.empresa_id, nombre, estado: 'pendiente', detalle: null, ruta: null, bytes: null, actualizada_en: ahora, expira_en: null },
+      { alerta_id: alertaId, empresa_id: al.empresa_id, nombre, estado: 'pendiente', detalle: null, ruta: null, bytes: null, nombre_original: null, actualizada_en: ahora, expira_en: null },
       { onConflict: 'alerta_id,nombre' });
     if (ei) return json({ ok: false, error: 'No se pudo registrar la petición.' }, 500);
 

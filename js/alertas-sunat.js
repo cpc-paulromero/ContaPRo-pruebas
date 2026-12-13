@@ -33,10 +33,10 @@
         const fs = await Cloud.select('lmi_alertas_sunat', 'select=*&empresa_id=eq.' + encodeURIComponent(e.id) + '&order=fecha_notificacion.desc.nullslast,creada_en.desc&limit=' + AL.limite);
         AL.filas = fs || []; AL.hayMas = AL.filas.length >= AL.limite;
         try {   // restaura el estado de las descargas vigentes (listas o en preparación)
-          const ds = (await Cloud.select('lmi_descargas', 'select=alerta_id,nombre,estado,detalle,expira_en&empresa_id=eq.' + encodeURIComponent(e.id) + '&estado=in.(pendiente,en_proceso,listo,error)')) || [];
+          const ds = (await Cloud.select('lmi_descargas', 'select=alerta_id,nombre,estado,detalle,expira_en,nombre_original&empresa_id=eq.' + encodeURIComponent(e.id) + '&estado=in.(pendiente,en_proceso,listo,error)')) || [];
           ds.forEach((d) => { const k = d.alerta_id + '|' + d.nombre, a = AL.dl[k]; if (a && a.activo) return;
             if (d.estado === 'listo' && d.expira_en && new Date(d.expira_en) < new Date()) { delete AL.dl[k]; return; }
-            AL.dl[k] = { estado: d.estado, detalle: d.detalle, expira: d.expira_en }; if (d.estado === 'pendiente' || d.estado === 'en_proceso') seguir(d.alerta_id, d.nombre); });
+            AL.dl[k] = { estado: d.estado, detalle: d.detalle, expira: d.expira_en, original: d.nombre_original }; if (d.estado === 'pendiente' || d.estado === 'en_proceso') seguir(d.alerta_id, d.nombre); });
         } catch (_) { /* la tabla de descargas es opcional para ver las alertas */ }
       } else { AL.filas = []; AL.hayMas = false; }
       AL.ya = ruc; AL.cargado = true;
@@ -68,7 +68,7 @@
     const d = AL.dl[kdl(a.id, n)] || {}, id = 'dl-' + a.id + '-' + i, et = etiquetaAdj(n);
     let btn, nota = '';
     if (d.estado === 'pendiente' || d.estado === 'en_proceso') { btn = '<button class="b" disabled>⏳ Preparando… (1–3 min)</button>'; }
-    else if (d.estado === 'listo') { btn = `<button class="b" onclick="AlertasSunat.bajar('${a.id}',${i})">⬇️ Descargar ${esc2(et.slice(2))}</button>`; nota = ' <span class="muted small">disponible hasta ' + (d.expira ? fmtH(d.expira) : '24 h') + '</span>'; }
+    else if (d.estado === 'listo') { btn = `<button class="b" onclick="AlertasSunat.bajar('${a.id}',${i})">⬇️ Descargar ${esc2(d.original || et.slice(2))}</button>`; nota = ' <span class="muted small">disponible hasta ' + (d.expira ? fmtH(d.expira) : '24 h') + '</span>'; }
     else { btn = `<button class="b" onclick="AlertasSunat.pedir('${a.id}',${i})">${esc2(et)}: pedir descarga</button>`; if (d.estado === 'error') nota = ' <span class="small" style="color:#b91c1c">' + esc2(d.detalle || 'No se pudo descargar. Intenta de nuevo.') + '</span>'; else if (d.msg) nota = ' <span class="small" style="color:#b91c1c">' + esc2(d.msg) + '</span>'; }
     return `<div id="${id}" style="margin-top:6px">${btn}${nota}<div class="muted small" title="${esc2(n)}">${esc2(n)}</div></div>`;
   };
@@ -83,7 +83,7 @@
     const paso = async () => {
       try {
         const r = await Cloud.fn('buzon-descargar', { accion: 'estado', alerta_id: alertaId, nombre: n });
-        if (r && r.estado === 'listo') { AL.dl[k] = { estado: 'listo', expira: r.expira_en }; pintaDl(alertaId, n); return; }
+        if (r && r.estado === 'listo') { AL.dl[k] = { estado: 'listo', expira: r.expira_en, original: r.nombre_original }; pintaDl(alertaId, n); return; }
         if (r && (r.estado === 'error' || r.estado === 'expirado' || r.estado === 'ninguna')) { AL.dl[k] = { estado: r.estado === 'error' ? 'error' : '', detalle: r.detalle }; pintaDl(alertaId, n); return; }
       } catch (_) { /* reintenta */ }
       if (Date.now() - t0 > 8 * 60 * 1000) { AL.dl[k] = { estado: '', msg: 'Tardó más de lo normal. Vuelve a pedirlo en unos minutos.' }; pintaDl(alertaId, n); return; }
@@ -96,7 +96,7 @@
     AL.dl[kdl(alertaId, n)] = { estado: 'pendiente' }; pintaDl(alertaId, n);
     try {
       const r = await Cloud.fn('buzon-descargar', { accion: 'solicitar', alerta_id: alertaId, nombre: n });
-      if (r && r.estado === 'listo') { AL.dl[kdl(alertaId, n)] = { estado: 'listo' }; pintaDl(alertaId, n); return; }
+      if (r && r.estado === 'listo') { const e = await Cloud.fn('buzon-descargar', { accion: 'estado', alerta_id: alertaId, nombre: n }); AL.dl[kdl(alertaId, n)] = { estado: 'listo', expira: e && e.expira_en, original: e && e.nombre_original }; pintaDl(alertaId, n); return; }
       AL.dl[kdl(alertaId, n)] = { estado: 'pendiente' }; seguir(alertaId, n);
     } catch (e) { AL.dl[kdl(alertaId, n)] = { estado: '', msg: e.message || 'No se pudo pedir la descarga.' }; pintaDl(alertaId, n); }
   };
@@ -155,7 +155,7 @@
         <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
         <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.objetivo() && !AL.rev.enCurso ? '' : 'disabled'} title="Pide al agente que revise ahora el buzón de: ${esc2(nombreEmp(AL.objetivo()))}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
       ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
-      <p class="muted small">Ordenadas de la más reciente a la más antigua. Las registra el agente del Buzón Electrónico SOL; aquí solo se leen y las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261213d</span></p></div>`;
+      <p class="muted small">Ordenadas de la más reciente a la más antigua. Las registra el agente del Buzón Electrónico SOL; aquí solo se leen y las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261213e</span></p></div>`;
     const pie = AL.hayMas ? `<div class="card" style="text-align:center"><button class="b" onclick="AlertasSunat.masAlertas()" ${AL.cargando ? 'disabled' : ''}>${AL.cargando ? 'Cargando…' : 'Cargar más alertas'}</button> <span class="muted small">· mostrando las ${AL.filas.length} más recientes de esta empresa (entre notificaciones y mensajes)</span></div>` : '';
     if (!fs.length) return h + '<div class="card muted">No hay ' + (bj === 'Mensajes' ? 'mensajes' : 'notificaciones') + ' con este filtro.</div>' + pie;
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
