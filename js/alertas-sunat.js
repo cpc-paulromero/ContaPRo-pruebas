@@ -40,8 +40,15 @@
   AL.filtro = (k, v) => { AL.f[k] = k === 'soloNo' ? !!v : v; if (typeof render === 'function') render(); };
 
   /* «Revisar buzón ahora»: pide al agente (vía función de Supabase → GitHub) que revise SOLO la empresa elegida. No toca SUNAT desde el navegador. */
+  /* Empresa a revisar: la elegida en el filtro de esta pestaña o, si no hay, la empresa activa de la app (se busca por RUC). */
+  AL.objetivo = () => {
+    if (AL.f.emp) return AL.f.emp;
+    const ruc = (typeof DB !== 'undefined' && DB && DB.activa) ? DB.activa : '';
+    const e = AL.emps.find((x) => x.ruc === ruc);
+    return e ? e.id : '';
+  };
   AL.revisar = async function () {
-    const id = AL.f.emp; if (!id || AL.rev.enCurso) return;
+    const id = AL.objetivo(); if (!id || AL.rev.enCurso) return;
     AL.rev = { enCurso: true, msg: 'Enviando la orden…', ok: true }; if (typeof render === 'function') render();
     try {
       const r = await Cloud.fn('buzon-revisar', { empresa_id: id });
@@ -72,7 +79,7 @@
         <label class="small"><input type="checkbox" ${AL.f.soloNo ? 'checked' : ''} onchange="AlertasSunat.filtro('soloNo',this.checked)"> solo sin leer</label>
         <button class="b" onclick="AlertasSunat.leerTodas()" ${fs.some((a) => !a.leida) ? '' : 'disabled'}>Marcar visibles como leídas</button>
         <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
-        <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.f.emp && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.f.emp ? 'Pide al agente que revise el buzón de esta empresa ahora' : 'Elige primero una empresa'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
+        <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.objetivo() && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.objetivo() ? 'Pide al agente que revise ahora el buzón de: ' + esc2(nombreEmp(AL.objetivo())) : 'Elige una empresa (arriba o en el filtro)'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
       ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
       <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app.</p></div>`;
     if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
