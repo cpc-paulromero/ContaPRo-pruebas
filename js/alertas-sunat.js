@@ -81,7 +81,7 @@
         <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
         <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.objetivo() && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.objetivo() ? 'Pide al agente que revise ahora el buzón de: ' + esc2(nombreEmp(AL.objetivo())) : 'Elige una empresa (arriba o en el filtro)'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
       ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
-      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app.</p></div>`;
+      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261212b</span></p></div>`;
     if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
       <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">

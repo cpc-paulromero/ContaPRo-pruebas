@@ -7,3 +7,6 @@ verify_jwt = true
 
 [functions.buzon-revisar]
 verify_jwt = true
+
+[functions.telegram-bot]
+verify_jwt = false
