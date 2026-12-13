@@ -39,7 +39,9 @@ async function tg(metodo: string, cuerpo: Record<string, unknown>) {
   if (!j.ok) console.error('telegram', metodo, j.description ?? r.status);
   return j;
 }
-const marcado = (s: Salida) => ({ text: s.texto, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: s.teclado } });
+// Marca visible en cada mensaje cuando la función apunta al proyecto de PRUEBAS (ycmvobhbnfrzofezteha), para no confundirlo con producción.
+const ES_PRUEBAS = URL_SB.includes('ycmvobhbnfrzofezteha');
+const marcado = (s: Salida) => ({ text: (ES_PRUEBAS ? '<b>🧪 PRUEBAS</b>\n' : '') + s.texto, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: s.teclado } });
 
 const COLS = 'id,empresa_id,identificador,tipo_documento,resumen,urgencia,plazo,fecha_notificacion,creada_en,leida,bandeja,telegram_enviado,texto,extracto,plazo_texto,adjuntos';
 
