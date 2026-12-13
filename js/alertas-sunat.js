@@ -2,7 +2,7 @@
    El navegador solo LEE y marca «leída» (único campo que la base le deja cambiar). No guarda ni pide claves SOL. */
 (function (root) {
   'use strict';
-  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', band: '', soloNo: true } };
+  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', band: '', soloNo: true }, rev: { enCurso: false, msg: '', ok: true } };
   const esc2 = (s) => (root.esc ? root.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const COL = { Alta: '#b91c1c', Media: '#b45309', Informativa: '#475569' };
   const nombreEmp = (id) => { const e = AL.emps.find((x) => x.id === id); return e ? e.razon_social + ' · RUC ' + e.ruc : 'Empresa'; };
@@ -39,6 +39,18 @@
   };
   AL.filtro = (k, v) => { AL.f[k] = k === 'soloNo' ? !!v : v; if (typeof render === 'function') render(); };
 
+  /* «Revisar buzón ahora»: pide al agente (vía función de Supabase → GitHub) que revise SOLO la empresa elegida. No toca SUNAT desde el navegador. */
+  AL.revisar = async function () {
+    const id = AL.f.emp; if (!id || AL.rev.enCurso) return;
+    AL.rev = { enCurso: true, msg: 'Enviando la orden…', ok: true }; if (typeof render === 'function') render();
+    try {
+      const r = await Cloud.fn('buzon-revisar', { empresa_id: id });
+      AL.rev = { enCurso: false, ok: true, msg: (r && r.mensaje) || 'Revisión en marcha. Las novedades aparecerán aquí en 1 a 3 minutos.' };
+      [45, 90, 150, 210].forEach((s) => setTimeout(() => AL.cargar(false), s * 1000));
+    } catch (e) { AL.rev = { enCurso: false, ok: false, msg: e.message || 'No se pudo enviar la orden.' }; }
+    if (typeof render === 'function') render();
+  };
+
   const ordUrg = { Alta: 0, Media: 1, Informativa: 2 };
   function filtradas() {
     return AL.filas.filter((a) => (!AL.f.emp || a.empresa_id === AL.f.emp) && (!AL.f.urg || a.urgencia === AL.f.urg) && (!AL.f.band || (a.bandeja || 'Notificaciones') === AL.f.band) && (!AL.f.soloNo || !a.leida))
@@ -59,7 +71,9 @@
         <select onchange="AlertasSunat.filtro('urg',this.value)"><option value="">Toda urgencia</option>${['Alta', 'Media', 'Informativa'].map((u) => `<option ${AL.f.urg === u ? 'selected' : ''}>${u}</option>`).join('')}</select>
         <label class="small"><input type="checkbox" ${AL.f.soloNo ? 'checked' : ''} onchange="AlertasSunat.filtro('soloNo',this.checked)"> solo sin leer</label>
         <button class="b" onclick="AlertasSunat.leerTodas()" ${fs.some((a) => !a.leida) ? '' : 'disabled'}>Marcar visibles como leídas</button>
-        <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button></div>
+        <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
+        <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.f.emp && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.f.emp ? 'Pide al agente que revise el buzón de esta empresa ahora' : 'Elige primero una empresa'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
+      ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
       <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app.</p></div>`;
     if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">

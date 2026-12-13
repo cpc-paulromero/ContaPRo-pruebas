@@ -4,3 +4,6 @@ project_id = "bninshfcenjsiuyhzyja"
 
 [functions.sire-sync]
 verify_jwt = true
+
+[functions.buzon-revisar]
+verify_jwt = true
