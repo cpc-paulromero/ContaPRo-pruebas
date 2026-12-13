@@ -81,14 +81,17 @@
         <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
         <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.objetivo() && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.objetivo() ? 'Pide al agente que revise ahora el buzón de: ' + esc2(nombreEmp(AL.objetivo())) : 'Elige una empresa (arriba o en el filtro)'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
       ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
-      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261212b</span></p></div>`;
+      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261213a</span></p></div>`;
     if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
       <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">
         <div style="min-width:0"><b style="color:${COL[a.urgencia]}">${esc2(a.urgencia)}</b> · <span class="muted small" style="border:1px solid #cbd5e1;border-radius:6px;padding:0 5px">${a.bandeja === 'Mensajes' ? '✉️ Mensaje' : '📥 Notificación'}</span> ${esc2(nombreEmp(a.empresa_id))}${a.tipo_documento ? ' · ' + esc2(a.tipo_documento) : ''}
           <div class="muted small">${a.fecha_notificacion ? 'Notificada ' + fmt(a.fecha_notificacion) + ' · ' : ''}${a.plazo ? '<b>Plazo ' + fmt(a.plazo) + '</b> · ' : ''}${a.telegram_enviado ? 'Telegram ✔' : 'Telegram pendiente'}</div></div>
         ${a.leida ? '<span class="muted small">leída</span>' : `<button class="b" onclick="AlertasSunat.leer('${a.id}')">Marcar leída</button>`}</div>
-      <div style="white-space:pre-wrap;margin-top:6px">${esc2(a.resumen)}</div></div>`).join('');
+      <div style="white-space:pre-wrap;margin-top:6px">${esc2(a.resumen)}</div>
+      ${a.extracto ? `<div style="margin-top:6px;white-space:pre-wrap">📝 ${esc2(a.extracto)}</div>` : ''}
+      ${a.plazo_texto && !a.plazo ? `<div class="small" style="margin-top:4px">⏰ <b>Plazo: ${esc2(a.plazo_texto)}</b> <span class="muted">(según el mensaje)</span></div>` : ''}
+      ${a.texto ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Ver el texto completo del mensaje</summary><div style="white-space:pre-wrap;margin-top:6px;font-size:13px;max-height:320px;overflow:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px">${esc2(a.texto)}</div>${(a.adjuntos || []).length ? `<div class="muted small" style="margin-top:4px">📎 ${esc2(a.adjuntos.join(', '))} (ábrelos en el Buzón SOL)</div>` : ''}</details>` : ''}</div>`).join('');
     return h;
   };
 

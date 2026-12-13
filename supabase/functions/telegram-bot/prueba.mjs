@@ -23,7 +23,7 @@ const deps = () => ({
   empresas: async () => E,
   alertas: async (eid, modo, pag, pp) => { const f = A.filter((a) => a.empresa_id === eid && (modo === 'r' || !a.leida)); return { filas: f.slice(pag * pp, pag * pp + pp), total: f.length }; },
   alerta: async (id) => A.find((a) => a.id === id) ?? null,
-  marcarLeida: async (id) => { A.find((a) => a.id === id).leida = true; },
+  marcarLeida: async (id, v = true) => { A.find((a) => a.id === id).leida = v; },
   revisar: async (ruc) => { rev.push(ruc); return { ok: true, mensaje: 'Revisión en marcha.' }; },
   enviar: async (s) => out.push(s), editar: async (id, s) => ed.push([id, s]), responderCallback: async (id, t) => cb.push([id, t]),
 });
@@ -61,6 +61,15 @@ console.log('--- DETALLE ---\n' + det.texto.replace(/<[^>]+>/g, '') + '\nBOTONES
 assert.ok(det.texto.includes('063-006-1528099') && det.texto.includes('Buzón SOL') && !det.texto.includes('\n\n\n') && botones(det).includes('l:' + A[0].id));
 // marcar leída
 assert.equal(await run(clic('l:' + A[0].id)), 'leida'); assert.equal(A[0].leida, true); assert.ok(!botones(ed[0][1]).some((x) => x.startsWith('l:'))); assert.equal(cb[0][1], 'Marcada como leída');
+// con texto: extracto, plazo del texto, texto en el detalle, y botón para marcar como no leída
+A[2].texto = 'Estimada/o Contribuyente, le comunicamos que tiene una deuda. Debe pagar hasta el 20/12/2026 <urgente> & ya.'; A[2].extracto = 'Le comunicamos que tiene una deuda.'; A[2].plazo = '2026-12-20'; A[2].adjuntos = ['Reporte.pdf'];
+await run(clic('d:' + A[2].id)); assert.ok(ed[0][1].texto.includes('Texto del mensaje') && ed[0][1].texto.includes('&lt;urgente&gt; &amp; ya') && ed[0][1].texto.includes('20/12/2026') && ed[0][1].texto.includes('Reporte.pdf'));
+assert.ok(ed[0][1].texto.includes('<blockquote expandable>') && ed[0][1].texto.length < 4096);
+A[2].texto = 'x'.repeat(9000); await run(clic('d:' + A[2].id)); assert.ok(ed[0][1].texto.length < 4096 && ed[0][1].texto.includes('continúa en el Buzón SOL'));
+A[2].texto = null; A[2].extracto = null; A[2].plazo = null;
+assert.equal(await run(clic('l:' + A[2].id)), 'leida'); assert.equal(A[2].leida, true); assert.ok(botones(ed[0][1]).includes('u:' + A[2].id));
+assert.equal(await run(clic('u:' + A[2].id)), 'no-leida'); assert.equal(A[2].leida, false); assert.equal(cb[0][1], 'Marcada como no leída'); assert.ok(botones(ed[0][1]).includes('l:' + A[2].id));
+A[0].leida = false;
 // notificación sólo con código y mensaje con periodo/tributo
 await run(clic('d:' + A[4].id)); assert.ok(ed[0][1].texto.includes('solo trae su código'));
 await run(clic('d:' + A[3].id)); assert.ok(ed[0][1].texto.includes('Nov 2026'));

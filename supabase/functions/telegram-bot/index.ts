@@ -41,7 +41,7 @@ async function tg(metodo: string, cuerpo: Record<string, unknown>) {
 }
 const marcado = (s: Salida) => ({ text: s.texto, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: s.teclado } });
 
-const COLS = 'id,empresa_id,identificador,tipo_documento,resumen,urgencia,plazo,fecha_notificacion,creada_en,leida,bandeja,telegram_enviado';
+const COLS = 'id,empresa_id,identificador,tipo_documento,resumen,urgencia,plazo,fecha_notificacion,creada_en,leida,bandeja,telegram_enviado,texto,extracto,plazo_texto,adjuntos';
 
 const deps: Deps = {
   async empresas() {
@@ -66,9 +66,9 @@ const deps: Deps = {
     const { data } = await admin.from('lmi_alertas_sunat').select(COLS).eq('id', id).maybeSingle();
     return (data as Alerta) ?? null;
   },
-  async marcarLeida(id) {
+  async marcarLeida(id, leida = true) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return;
-    await admin.from('lmi_alertas_sunat').update({ leida: true }).eq('id', id);
+    await admin.from('lmi_alertas_sunat').update({ leida }).eq('id', id);
   },
   async revisar(ruc) {
     if (!GH) return { ok: false, mensaje: 'Falta configurar GITHUB_TOKEN_AGENTE en esta función.' };

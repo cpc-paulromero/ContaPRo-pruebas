@@ -5,6 +5,7 @@
 export type Alerta = {
   id: string; empresa_id: string; identificador: string; tipo_documento: string | null; resumen: string | null; urgencia: string;
   plazo: string | null; fecha_notificacion: string | null; creada_en: string; leida: boolean; bandeja: string | null; telegram_enviado: boolean;
+  texto?: string | null; extracto?: string | null; plazo_texto?: string | null; adjuntos?: string[] | null;
 };
 export type Empresa = { id: string; ruc: string; razon_social: string; conCredenciales: boolean; sinLeer: number };
 export type Boton = { text: string; callback_data: string };
@@ -79,7 +80,7 @@ export function ejecutivo(a: Alerta): Ejecutivo {
   const codigoSolo = /^NOTIFICACION\s+DE\w+\s+No/i.test(t);
   return {
     tipo: regla ? regla[1] : codigoSolo ? 'Notificación (solo código)' : corta(a.tipo_documento || t || 'Mensaje', 70),
-    trata: regla ? regla[2] : codigoSolo ? 'SUNAT depositó un documento; el título solo trae su código y no dice de qué trata.' : a.bandeja === 'Notificaciones' ? 'Notificación de SUNAT con efecto legal desde su depósito.' : 'Mensaje de SUNAT; solo se conoce el título.',
+    trata: a.extracto ? a.extracto : regla ? regla[2] : codigoSolo ? 'SUNAT depositó un documento; el título solo trae su código y no dice de qué trata.' : a.bandeja === 'Notificaciones' ? 'Notificación de SUNAT con efecto legal desde su depósito.' : 'Mensaje de SUNAT; solo se conoce el título.',
     accion: regla ? regla[3] : a.bandeja === 'Notificaciones' ? 'Abrirla en el Buzón SOL: las notificaciones surten efecto desde su depósito.' : 'Abrirlo en el Buzón SOL para ver el contenido.',
     tributo: tributo(t), periodo: periodo(t), numero: numeroDocumento(t),
   };
@@ -88,11 +89,13 @@ export function ejecutivo(a: Alerta): Ejecutivo {
 const ICO_URG: Record<string, string> = { Alta: '🔴', Media: '🟠', Informativa: '🔵' };
 const ICO_BAN = (b: string | null) => (b === 'Mensajes' ? '✉️ Mensaje' : '📥 Notificación');
 
+const plazoLinea = (a: Alerta) => (a.plazo ? `\n   ⏰ <b>Plazo ${fechaLima(a.plazo)}</b>` : a.plazo_texto ? `\n   ⏰ <b>Plazo: ${esc(a.plazo_texto)}</b> (según el mensaje)` : '');
+
 function lineaAlerta(a: Alerta, n: number): string {
   const e = ejecutivo(a);
   const meta = [e.tributo && `Tributo: ${esc(e.tributo)}`, e.periodo && `Periodo: ${esc(e.periodo)}`, e.numero && `N° ${esc(e.numero)}`].filter(Boolean).join(' · ');
   return `<b>${n}.</b> ${ICO_URG[a.urgencia] || '⚪'} <b>${esc(a.urgencia)}</b> · ${ICO_BAN(a.bandeja)} · ${fechaLima(a.fecha_notificacion)}${a.leida ? '' : ' 🆕'}\n`
-    + `   <b>${esc(e.tipo)}</b>${meta ? '\n   ' + meta : ''}\n   ${esc(e.trata)}${a.plazo ? `\n   ⏰ <b>Plazo ${fechaLima(a.plazo)}</b>` : ''}`;
+    + `   <b>${esc(e.tipo)}</b>${meta ? '\n   ' + meta : ''}\n   ${esc(corta(e.trata, 230))}${plazoLinea(a)}${a.texto ? '' : '\n   <i>(texto aún sin leer)</i>'}`;
 }
 
 const nombreCorto = (e: Empresa, n = 28) => corta(e.razon_social, n);
@@ -141,16 +144,19 @@ export function detalle(a: Alerta, emp: Empresa | undefined): Salida {
     e.periodo ? `<b>Periodo:</b> ${esc(e.periodo)}` : null,
     e.numero ? `<b>N° de documento:</b> <code>${esc(e.numero)}</code>` : null,
     `<b>Fecha de la notificación:</b> ${fechaLima(a.fecha_notificacion, true)} (hora de Lima)`,
-    `<b>Plazo:</b> ${a.plazo ? fechaLima(a.plazo) : 'no figura en el título; revisarlo en el documento'}`,
+    `<b>Plazo:</b> ${a.plazo ? fechaLima(a.plazo) : a.plazo_texto ? esc(a.plazo_texto) + ' (según el mensaje)' : a.texto ? 'el mensaje no indica un plazo' : 'no figura en el título; revisarlo en el documento'}`,
+    a.adjuntos && a.adjuntos.length ? `<b>Adjuntos:</b> 📎 ${esc(a.adjuntos.slice(0, 4).join(', '))} (solo el nombre; ábrelos en el Buzón SOL)` : null,
     `<b>Qué conviene hacer:</b> ${esc(e.accion)}`,
+    '',
+    a.texto ? `<b>Texto del mensaje:</b>\n<blockquote expandable>${esc(corta(a.texto, 2300))}${a.texto.length > 2300 ? '\n(continúa en el Buzón SOL)' : ''}</blockquote>` : '<i>El texto de este mensaje aún no se ha leído; se completa con la acción «cargar-textos» del agente.</i>',
     '',
     `<b>Estado en ContaPRo:</b> ${a.leida ? 'leída' : '🆕 sin leer'} · Telegram ${a.telegram_enviado ? 'enviado' : 'pendiente'}`,
     `<b>Código interno:</b> <code>${esc(a.identificador)}</code>`,
     '',
-    `<i>Este resumen sale de reglas sobre el título. El agente no abre los mensajes (para no marcarlos como leídos en SUNAT), así que el texto completo solo está en el <a href="${URL_BUZON}">Buzón SOL</a>.</i>`,
+    `<i>El resumen se arma con reglas sobre el título y el texto (no es un resumen de IA). Para ver adjuntos y el documento original, ábrelo en el <a href="${URL_BUZON}">Buzón SOL</a>.</i>`,
   ].filter((x) => x !== null) as string[];
   const tec: Teclado = [];
-  if (!a.leida) tec.push([{ text: '✅ Marcar como leída', callback_data: `l:${a.id}` }]);
+  tec.push([a.leida ? { text: '↩ Marcar como no leída', callback_data: `u:${a.id}` } : { text: '✅ Marcar como leída', callback_data: `l:${a.id}` }]);
   tec.push([{ text: '⬅ Volver a la lista', callback_data: emp ? `e:${emp.ruc}:r:0` : 'm' }, { text: '🏢 Empresas', callback_data: 'm' }]);
   return { texto: f.join('\n'), teclado: tec };
 }

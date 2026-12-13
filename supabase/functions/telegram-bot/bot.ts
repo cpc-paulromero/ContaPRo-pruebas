@@ -6,7 +6,7 @@ export interface Deps {
   empresas(): Promise<F.Empresa[]>;
   alertas(empresaId: string, modo: 'r' | 'n', pag: number, porPagina: number): Promise<{ filas: F.Alerta[]; total: number }>;
   alerta(id: string): Promise<F.Alerta | null>;
-  marcarLeida(id: string): Promise<void>;
+  marcarLeida(id: string, leida?: boolean): Promise<void>;
   revisar(ruc: string): Promise<{ ok: boolean; mensaje: string }>;
   enviar(s: F.Salida): Promise<void>;
   editar(mensajeId: number, s: F.Salida): Promise<void>;
@@ -60,15 +60,16 @@ export async function manejar(upd: any, d: Deps, chatPermitido: string): Promise
       if (k === 'm') await menu(d, mid);
       else if (k === 'e') await verEmpresa(d, a, b === 'n' ? 'n' : 'r', Math.max(0, parseInt(c ?? '0', 10) || 0), mid);
       else if (k === 't') await todas(d, a === 'n' ? 'n' : 'r');
-      else if (k === 'd' || k === 'l') {
-        if (k === 'l') await d.marcarLeida(a);
+      else if (k === 'd' || k === 'l' || k === 'u') {
+        if (k === 'l') await d.marcarLeida(a, true);
+        if (k === 'u') await d.marcarLeida(a, false);
         const al = await d.alerta(a);
         if (!al) await d.editar(mid, { texto: 'Esa alerta ya no existe.', teclado: [[{ text: '🏢 Empresas', callback_data: 'm' }]] });
         else {
           const emp = (await d.empresas()).find((e) => e.id === al.empresa_id);
           await d.editar(mid, F.detalle(al, emp));
         }
-        if (k === 'l') { await d.responderCallback(cb.id, 'Marcada como leída'); return 'leida'; }
+        if (k === 'l' || k === 'u') { await d.responderCallback(cb.id, k === 'l' ? 'Marcada como leída' : 'Marcada como no leída'); return k === 'l' ? 'leida' : 'no-leida'; }
       } else if (k === 'rv') {
         const r = await d.revisar(a);
         await d.responderCallback(cb.id, r.ok ? 'Revisión en marcha' : 'No se pudo iniciar');
@@ -79,7 +80,7 @@ export async function manejar(upd: any, d: Deps, chatPermitido: string): Promise
       await d.enviar({ texto: '⚠️ No pude completar la consulta. Inténtalo de nuevo en un momento.', teclado: [[{ text: '🏢 Empresas', callback_data: 'm' }]] });
       console.error('callback', String((e as Error)?.message ?? e));
       return 'error';
-    } finally { if (k !== 'l' && k !== 'rv') await d.responderCallback(cb.id).catch(() => {}); }
+    } finally { if (k !== 'l' && k !== 'u' && k !== 'rv') await d.responderCallback(cb.id).catch(() => {}); }
     return 'callback:' + k;
   }
 
