@@ -2,7 +2,7 @@
    El navegador solo LEE y marca «leída» (único campo que la base le deja cambiar). No guarda ni pide claves SOL. */
 (function (root) {
   'use strict';
-  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', f: { emp: '', urg: '', band: '', soloNo: true }, rev: { enCurso: false, msg: '', ok: true } };
+  const AL = { filas: [], emps: [], cargado: false, cargando: false, error: '', hayMas: false, limite: 200, f: { emp: '', urg: '', band: '', soloNo: true }, rev: { enCurso: false, msg: '', ok: true } };
   const esc2 = (s) => (root.esc ? root.esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const COL = { Alta: '#b91c1c', Media: '#b45309', Informativa: '#475569' };
   const nombreEmp = (id) => { const e = AL.emps.find((x) => x.id === id); return e ? e.razon_social + ' · RUC ' + e.ruc : 'Empresa'; };
@@ -20,9 +20,10 @@
     AL.cargando = true; AL.error = '';
     try {
       const [fs, es] = await Promise.all([
-        Cloud.select('lmi_alertas_sunat', 'select=*&order=creada_en.desc&limit=500'),
+        Cloud.select('lmi_alertas_sunat', 'select=*&order=creada_en.desc&limit=' + AL.limite),
         Cloud.select('lmi_empresas', 'select=id,ruc,razon_social')]);
       AL.filas = fs || []; AL.emps = es || []; AL.cargado = true;
+      AL.hayMas = AL.filas.length >= AL.limite;
     } catch (e) { AL.error = e.message; }
     AL.cargando = false; pintarBadge();
     if (!silencioso && (typeof TAB !== 'undefined' && TAB === 'alertas') && typeof render === 'function') render();
@@ -36,6 +37,12 @@
   AL.leerTodas = () => {
     const ids = filtradas().filter((a) => !a.leida).map((a) => a.id); if (!ids.length) return;
     marcar('id=in.(' + ids.map(encodeURIComponent).join(',') + ')');
+  };
+  /* «Cargar más»: amplía el límite de lectura y vuelve a cargar (no borra lo ya cargado). */
+  AL.masAlertas = async function () {
+    if (AL.cargando) return;
+    AL.limite += 200;
+    await AL.cargar(false);
   };
   AL.filtro = (k, v) => { AL.f[k] = k === 'soloNo' ? !!v : v; if (typeof render === 'function') render(); };
 
@@ -81,8 +88,9 @@
         <button class="b" onclick="AlertasSunat.cargar(false)">Actualizar</button>
         <button class="b" id="alRevisar" onclick="AlertasSunat.revisar()" ${AL.objetivo() && !AL.rev.enCurso ? '' : 'disabled'} title="${AL.objetivo() ? 'Pide al agente que revise ahora el buzón de: ' + esc2(nombreEmp(AL.objetivo())) : 'Elige una empresa (arriba o en el filtro)'}">${AL.rev.enCurso ? 'Enviando…' : '🔄 Revisar buzón ahora'}</button></div>
       ${AL.rev.msg ? `<div class="msg ${AL.rev.ok ? 'm-ok' : 'm-warn'}" style="margin-top:8px">${esc2(AL.rev.msg)}</div>` : ''}
-      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261213a</span></p></div>`;
-    if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>';
+      <p class="muted small">Las alertas las registra el agente del Buzón Electrónico SOL. Aquí solo se leen; las claves SOL no se guardan en la app. <span title="Versión del módulo cargada en este navegador">· módulo v20261213b</span></p></div>`;
+    const pie = AL.hayMas ? `<div class="card" style="text-align:center"><button class="b" onclick="AlertasSunat.masAlertas()" ${AL.cargando ? 'disabled' : ''}>${AL.cargando ? 'Cargando…' : 'Cargar más alertas'}</button> <span class="muted small">· mostrando ${AL.filas.length} alertas</span></div>` : '';
+    if (!fs.length) return h + '<div class="card muted">No hay alertas con este filtro.</div>' + pie;
     h += fs.map((a) => `<div class="card" style="border-left:5px solid ${COL[a.urgencia] || '#475569'};${a.leida ? 'opacity:.6' : ''}">
       <div class="row" style="justify-content:space-between;gap:8px;align-items:flex-start">
         <div style="min-width:0"><b style="color:${COL[a.urgencia]}">${esc2(a.urgencia)}</b> · <span class="muted small" style="border:1px solid #cbd5e1;border-radius:6px;padding:0 5px">${a.bandeja === 'Mensajes' ? '✉️ Mensaje' : '📥 Notificación'}</span> ${esc2(nombreEmp(a.empresa_id))}${a.tipo_documento ? ' · ' + esc2(a.tipo_documento) : ''}
@@ -92,7 +100,7 @@
       ${a.extracto ? `<div style="margin-top:6px;white-space:pre-wrap">📝 ${esc2(a.extracto)}</div>` : ''}
       ${a.plazo_texto && !a.plazo ? `<div class="small" style="margin-top:4px">⏰ <b>Plazo: ${esc2(a.plazo_texto)}</b> <span class="muted">(según el mensaje)</span></div>` : ''}
       ${a.texto ? `<details style="margin-top:6px"><summary class="small" style="cursor:pointer">Ver el texto completo del mensaje</summary><div style="white-space:pre-wrap;margin-top:6px;font-size:13px;max-height:320px;overflow:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px">${esc2(a.texto)}</div>${(a.adjuntos || []).length ? `<div class="muted small" style="margin-top:4px">📎 ${esc2(a.adjuntos.join(', '))} (ábrelos en el Buzón SOL)</div>` : ''}</details>` : ''}</div>`).join('');
-    return h;
+    return h + pie;
   };
 
   /* aviso en «Inicio» de la empresa activa: alertas de urgencia Alta sin leer */
