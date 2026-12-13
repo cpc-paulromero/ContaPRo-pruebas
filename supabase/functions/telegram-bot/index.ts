@@ -20,7 +20,9 @@ import type { Alerta, Empresa, Salida } from './formato.ts';
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
 const SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const BOT = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
-const CHAT = Deno.env.get('TELEGRAM_CHAT_ID') ?? '';
+// quita espacios, saltos de línea y comillas que a veces se pegan junto con el valor
+const CHAT = (Deno.env.get('TELEGRAM_CHAT_ID') ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
+const masc = (v: string) => (v.length <= 4 ? '*'.repeat(v.length) : v.slice(0, 2) + '*'.repeat(v.length - 4) + v.slice(-2)) + ` (${v.length} caracteres)`;
 const GH = Deno.env.get('GITHUB_TOKEN_AGENTE') ?? '';
 const REPO = Deno.env.get('AGENTE_REPO') ?? 'cpc-paulromero/sunat-buzon-agente';
 const WORKFLOW = Deno.env.get('AGENTE_WORKFLOW') ?? 'agente-pruebas.yml';
@@ -98,6 +100,7 @@ Deno.serve(async (req) => {
   try { upd = await req.json(); } catch { return new Response('ok'); }
   const msg = upd?.callback_query?.message ?? upd?.message;
   const chatId = msg?.chat?.id;
+  if (String(chatId ?? '') !== CHAT) console.log('chat ignorado: llegó', String(chatId), '· configurado', masc(CHAT));   // el id de un chat no es secreto; el configurado va enmascarado
   const d: Deps = {
     ...deps,
     enviar: async (s) => { await tg('sendMessage', { chat_id: chatId, ...marcado(s) }); },
